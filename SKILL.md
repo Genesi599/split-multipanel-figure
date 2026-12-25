@@ -328,6 +328,18 @@ python scripts/split_all.py 图.png --pick 1,2,3,4,5,7,8 --outdir out
 
 完整记录见 `AI-Agent-Hub/memory/figure_multi_panel_split.md` 的「2026-12-25 实战」节。
 
+### 5.2 实战补丁（2026-12-25，Protein & Cell 肝脏衰老论文 6 幅组图 / 57 panel / 300 dpi）
+
+- **同一篇里文字层和栅格标签混用**：Fig. 1/4/6 的 panel 字母是矢量文字层，可由 PDF span 的 pt×300/72 转成 clean 图坐标、再用像素量墨迹框；Fig. 2/3/5 的图是整幅栅格，字母用 `max(RGB)<120` 的深色连通域筛（粗体大写约 h22 px、面积 65–165），配合坐标网格与 clean 预览认字母。`(N)/(P)`、`(R)/(S)` 等蛋白/基因名不是 panel 标记；拆图注按**预期字母顺序**查找 `(A)…(L)`，不要无脑正则全部括号大写。
+- **几何矩形分区 + 显式像素转移**：先给每幅图一组互斥且覆盖整张 clean 图的 `tile`；邻 panel 字母压进前一栏、上一行横轴斜标签落到下一行标签行、或前一 panel 的轴尾只越界 2–3 px 时，`tile` 直切必切字或串色。用 `transfers: [{from,to,rect}]` 把越界像素归还真实 panel；若两个连通域在 x/y 上真正交错（如 Fig. 6 A 的柱图与 B 字母），用 `component_transfers` 按连通域 bbox 精确搬整组墨迹，勿搬矩形内邻图内容。
+- **传递完整像素，不只传墨迹**：最终 PNG 应按归属区域直接复制原 RGB（非墨迹近白纹理也保留），只把异 panel 区域置白；统一加 12 px 纯白 padding，输出四边墨迹必须为 0。保存 `*_ownership.npz`，独立校验器重读 PNG 逐像素等于「clean 图 ∩ 归属区域 + 白边」。
+- **标题/小标题的语义归属可能不在网络所在几何区**：Fig. 4 的红蓝小标题 `Upregulated TFs / Downregulated TFs` 位于 D 的 frequency 图例下方、F 环的上方；按行切会给 F。看图/读图注后把它从 F 区转回 D，D 输出向下扩 bbox；F 只留圆环及自身图例。联系表或分色图看着“完整”不等于归属正确，必须逐 panel 对照图注语义。
+- **宽 panel 内多小图仍算一个 panel**：Fig. 5D 是四个 violin 合为 D；Fig. 6A 只第一张小柱图、B 是右侧五张经典靶基因柱图、J 是右侧五张肝功能柱图。按字母标签与图注语义分组，不要把每个小坐标轴误拆成新 panel。
+- **原图注勘误要留痕**：Fig. 1 原图注把最后两个 panel 都印成 `(I)`，画面实为 I、J；逐 panel 文本把末条规范为 `(J)` 并在文件尾与 CSV `marker_note` 注明，完整图注与 `caption_pdf_original` 保留原文重复 `(I)`。跨页题注（图页底 + 下页底）先拼两处 block 再拆；仅修 PDF 换行造成的连字符空格（`CD45- positive`→`CD45-positive`、`ligand– receptor`→`ligand–receptor`），不改编用词。
+- **验收口径**：除逐 PNG 像素等值与白边外，同时验 clean 画布 `tile` 面积守恒、归属墨迹总和=原图墨迹、57 份 caption 均以对应 `(字母)` 开头；最后解压 ZIP 逐文件 SHA-256 对源。
+
+完整记录见 `AI-Agent-Hub/memory/figure_multi_panel_split.md` 的「2026-12-25 实战（二）」节。
+
 ## 6. 猜想与待验证
 
 以下为**推断**，尚未在更多图上验证，用之前先小样本试：
