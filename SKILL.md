@@ -317,6 +317,17 @@ python scripts/split_all.py 图.png --pick 1,2,3,4,5,7,8 --outdir out
 4. **用户新要求**：这轮用户提了什么新约束（不许切词、不许重叠、要实心区域…）？
 5. **耗时瓶颈**：哪一步最慢/最多次返工？能否前置一个自查点把它一次做对？
 
+### 5.1 实战补丁（2026-12-25，Nature Aging 耳蜗论文 10 幅组图 / 84 panel / 300 dpi）
+
+- **有文字层的 PDF**：面板字母（如 `GraphikNaturel-Black` 单字 span）可给出宽松 region；最终墨迹 bbox 在 300 dpi 图上量，黑色字母用 `arr.max(axis=2) < 235`（`.any` 会把邻近彩色块算进来），保留面积 ≥25 的连通域并剔除贴边细线。`label_refine.py --regions` 的模板众数会漏掉带升降部的字母（a/c/e 约 21×22，b/d/h 约 24×30，g 高 29，j 高 37，i 分两段）；bbox 可直接由像素连通域给出，两个下游脚本都接受 bbox。
+- **Extended Data 常为整幅栅格、无字母文字层**：用 `max(RGB)<160` 的深连通域筛字母级尺寸（h 20–30 / w 11–33 / 面积约 110–250）再配坐标网格认字母；确认后的字母框在 max<235 下取连通域 bbox。小写 a/c/e 只有 21 高，b/d/h 27–28，f 12×28。
+- **不规则/跨栏版式不要用自动 `panel_ranges.derive`**：它按全宽横带切，跨行 panel 会整块错。手写 `panels.json`（每 panel 可多矩形，JSON 顺序 = 首匹配优先级），标签/标题/坐标轴溢出邻栏时加 label strip / xlabel tail 矩形并前置。注意当前 `panel_ranges.py` 有大小写 bug（P 键 upper 后仍用原小写 lb 查会 KeyError）；`panel_split.py` report 的区间格式化参数顺序也印错，验收看产出 bbox 与实际 PNG。
+- **必看最终 PNG/联系表**，不要只看分色属性图或“无主墨迹=0”：邻栏的孤立标题、轴尾词会被矩形吞入（实例：ED1 b 的 nUMI/nGene 溢入 c/d；ED2 a 的 xlabel 尾词 DEGs 落入 c；ED4 f 的 CRISPR KO 落入 g）。超宽 panel 在固定格联系表里会被缩得看不清，须原尺寸单独验收。
+- **clean 图的下边距别盖过题注**：内容底与题注间可能只有 ~23 px，`pad=24` 会把题注首行带进最下 panel；裁 clean 时把 pad 限制在白沟内。
+- **图注拆句**：正文 `a, `、ED `a. `，正则 `(?<!\S)([a-z])[,.]\s`（前面只能是空白），否则 `μm.` 的 m、`e.g.,` 的 g 会误当标记。先拼完左右栏文字层 block 再拆；完整原图注另存，通用统计/样本说明常附在末段。
+
+完整记录见 `AI-Agent-Hub/memory/figure_multi_panel_split.md` 的「2026-12-25 实战」节。
+
 ## 6. 猜想与待验证
 
 以下为**推断**，尚未在更多图上验证，用之前先小样本试：
